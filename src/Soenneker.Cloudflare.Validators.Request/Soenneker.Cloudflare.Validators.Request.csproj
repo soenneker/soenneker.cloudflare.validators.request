@@ -59,7 +59,7 @@
 
     <ItemGroup>
         <PackageReference Include="Soenneker.Cloudflare.OriginCerts.Thumbprints" Version="11.0.56" PrivateAssets="analyzers;build" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2355" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2356" />
         <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.335" />
         <PackageReference Include="Soenneker.Validators.Validator" Version="11.0.757" />
     </ItemGroup>

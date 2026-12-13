@@ -23,7 +23,7 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
     private static readonly Sha256HashingUtil _sha256 = new();
 
     private const string ClientAuthenticationOid = "1.3.6.1.5.5.7.3.2";
-    private readonly AsyncSingleton<byte[]> _caCertificate;
+    private readonly AsyncSingleton<(byte[] RawData, string Thumbprint)> _caCertificate;
     private readonly IFileUtil _fileUtil;
     private readonly IResourcesPathUtil _resourcesPathUtil;
 
@@ -35,10 +35,11 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
         _resourcesPathUtil = resourcesPathUtil;
         _log = configuration.GetValue<bool>("Cloudflare:RequestValidatorLog");
 
-        _caCertificate = new AsyncSingleton<byte[]>(LoadCaCertificate);
+        _caCertificate = new AsyncSingleton<(byte[] RawData, string Thumbprint)>(this,
+            static (state, token) => ((CloudflareRequestValidator)state).LoadCaCertificate(token));
     }
 
-    private async ValueTask<byte[]> LoadCaCertificate(CancellationToken token)
+    private async ValueTask<(byte[] RawData, string Thumbprint)> LoadCaCertificate(CancellationToken token)
     {
         string path = await _resourcesPathUtil.GetResourceFilePath("cloudflareorigincerts.pem", token).NoSync();
         string? pem = await _fileUtil.TryRead(path, cancellationToken: token).NoSync();
@@ -47,7 +48,8 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
             throw new InvalidOperationException($"Cloudflare AOP CA certificate was not found at {path}");
 
         using X509Certificate2 certificate = X509Certificate2.CreateFromPem(pem);
-        return certificate.RawData;
+        byte[] rawData = certificate.RawData;
+        return (rawData, Convert.ToHexString(_sha256.Hash(rawData)));
     }
 
     public async ValueTask<bool> IsFromCloudflare(HttpContext context, CancellationToken cancellationToken = default)
@@ -62,11 +64,11 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
             return false;
         }
 
-        byte[] caRawData = await _caCertificate.Get(cancellationToken).NoSync();
+        byte[] caRawData = (await _caCertificate.Get(cancellationToken).NoSync()).RawData;
         using X509Certificate2 caCertificate = X509CertificateLoader.LoadCertificate(caRawData);
         bool valid = ValidateCertificateChain(cert, caCertificate);
 
-        if (_log)
+        if (_log && Logger.IsEnabled(LogLevel.Debug))
             Logger.LogDebug("Cloudflare client certificate chain validation result: {valid}", valid);
 
         return valid;
@@ -95,8 +97,7 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
             return false;
         }
 
-        byte[] caRawData = await _caCertificate.Get(cancellationToken).NoSync();
-        string expected = Convert.ToHexString(_sha256.Hash(caRawData));
+        string expected = (await _caCertificate.Get(cancellationToken).NoSync()).Thumbprint;
         return expected.Equals(thumbprint, StringComparison.OrdinalIgnoreCase);
     }
 

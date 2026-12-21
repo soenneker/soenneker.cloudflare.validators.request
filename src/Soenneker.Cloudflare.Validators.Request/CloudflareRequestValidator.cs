@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Soenneker.Cloudflare.Validators.Request.Abstract;
 using Soenneker.Extensions.String;
 using Soenneker.Extensions.ValueTask;
-using Soenneker.Hashing.Sha256;
 using Soenneker.Utils.AsyncSingleton;
 using Soenneker.Utils.File.Abstract;
 using Soenneker.Utils.Paths.Resources.Abstract;
@@ -20,7 +19,8 @@ namespace Soenneker.Cloudflare.Validators.Request;
 /// <inheritdoc cref="ICloudflareRequestValidator" />
 public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestValidator
 {
-    private static readonly Sha256HashingUtil _sha256 = new();
+    private static readonly Action<ILogger, bool, Exception?> _logChainResult =
+        LoggerMessage.Define<bool>(LogLevel.Debug, default, "Cloudflare client certificate chain validation result: {valid}");
 
     private const string ClientAuthenticationOid = "1.3.6.1.5.5.7.3.2";
     private readonly AsyncSingleton<(byte[] RawData, string Thumbprint)> _caCertificate;
@@ -49,7 +49,7 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
 
         using X509Certificate2 certificate = X509Certificate2.CreateFromPem(pem);
         byte[] rawData = certificate.RawData;
-        return (rawData, Convert.ToHexString(_sha256.Hash(rawData)));
+        return (rawData, certificate.GetCertHashString(HashAlgorithmName.SHA256));
     }
 
     public async ValueTask<bool> IsFromCloudflare(HttpContext context, CancellationToken cancellationToken = default)
@@ -68,8 +68,8 @@ public sealed class CloudflareRequestValidator : Validator, ICloudflareRequestVa
         using X509Certificate2 caCertificate = X509CertificateLoader.LoadCertificate(caRawData);
         bool valid = ValidateCertificateChain(cert, caCertificate);
 
-        if (_log && Logger.IsEnabled(LogLevel.Debug))
-            Logger.LogDebug("Cloudflare client certificate chain validation result: {valid}", valid);
+        if (_log)
+            _logChainResult(Logger, valid, null);
 
         return valid;
     }

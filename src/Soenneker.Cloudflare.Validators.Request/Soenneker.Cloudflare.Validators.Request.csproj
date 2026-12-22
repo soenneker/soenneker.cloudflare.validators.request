@@ -58,10 +58,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Cloudflare.OriginCerts.Thumbprints" Version="11.0.59" PrivateAssets="analyzers;build" />
+        <PackageReference Include="Soenneker.Cloudflare.OriginCerts.Thumbprints" Version="11.0.60" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2410" />
         <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.378" />
-        <PackageReference Include="Soenneker.Validators.Validator" Version="11.0.760" />
+        <PackageReference Include="Soenneker.Validators.Validator" Version="11.0.761" />
     </ItemGroup>
 
 </Project>
